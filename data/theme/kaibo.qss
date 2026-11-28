@@ -1,12 +1,12 @@
 /* Kaibo dock stylesheet. @name@ placeholders are filled from tokens.json for the
-   active theme (dark or light) by src/ui/theme.cpp. Mirror of the design system's
-   components/bundle.css — change both together. Colours, spacings and radii must
+   active theme (dark or light) by src/ui/theme.cpp. Colours, spacings and radii
    come from tokens.json; tools/check-theme.py enforces that in CI. */
 
 #KaiboDock, #KaiboDock #KbScroll, #KaiboDock #KbContent {
 	background: @canvas@;
 	color: @ink@;
 }
+#KaiboDock #KbHeader { background: @surface@; border-bottom: 1px solid @line@; }
 #KaiboDock QScrollArea { border: none; background: transparent; }
 #KaiboDock QScrollBar:vertical { background: transparent; width: @space-2@; margin: 2px; }
 #KaiboDock QScrollBar::handle:vertical { background: @line@; border-radius: @radius-sm@; min-height: @space-6@; }
@@ -16,14 +16,14 @@
 
 /* Text roles */
 #KaiboDock QLabel { color: @ink@; background: transparent; font-size: 13px; }
-#KaiboDock QLabel[kbText="brand"] { font-size: 13px; font-weight: 600; }
+#KaiboDock QLabel[kbText="brand"] { font-size: 14px; font-weight: 600; }
 #KaiboDock QLabel[kbText="title"] { font-size: 15px; font-weight: 600; }
 #KaiboDock QLabel[kbText="strong"] { font-weight: 600; }
-#KaiboDock QLabel[kbText="caption"] { font-size: 11px; color: @ink-muted@; }
+#KaiboDock QLabel[kbText="caption"] { font-size: 12px; color: @ink-muted@; }
 #KaiboDock QLabel[kbText="faint"] { font-size: 11px; color: @ink-faint@; }
 #KaiboDock QLabel[kbText="label"] { font-size: 11px; font-weight: 600; color: @ink-muted@; }
 #KaiboDock QLabel[kbText="danger"] { font-size: 11px; color: @danger@; }
-#KaiboDock QLabel[kbText="timer"] { font-size: 22px; font-weight: 600; }
+#KaiboDock QLabel[kbText="timer"] { font-size: 17px; font-weight: 600; }
 #KaiboDock QLabel[kbText="mono"] { font-size: 12px; }
 
 /* Cards */
@@ -32,6 +32,8 @@
 	border: 1px solid @line@;
 	border-radius: @radius-md@;
 }
+#KaiboDock QFrame#KbOutputs { border-radius: @radius-sm@; }
+#KaiboDock QFrame#KbSignIn { border: none; background: transparent; }
 #KaiboDock QFrame[kbCard="true"] QLabel { background: transparent; }
 #KaiboDock QFrame[kbDivider="true"] { background: @line@; border: none; max-height: 1px; min-height: 1px; }
 
@@ -94,8 +96,8 @@
 
 /* The Go Live button */
 #KaiboDock QPushButton#KbGoLive {
-	min-height: @control-lg@; border-radius: @radius-lg@; border: none;
-	background: @brand@; color: @on-brand@; font-size: 15px; font-weight: 600;
+	min-height: @control-lg@; border-radius: @radius-sm@; border: 1px solid transparent;
+	background: @brand@; color: @on-brand@; font-size: 14px; font-weight: 600;
 }
 #KaiboDock QPushButton#KbGoLive:hover { background: @brand-hover@; }
 #KaiboDock QPushButton#KbGoLive:pressed { background: @brand-pressed@; }
@@ -105,10 +107,10 @@
 #KaiboDock QPushButton#KbGoLive[kbState="end"]:hover { background: @danger-soft@; }
 #KaiboDock QPushButton#KbGoLive:disabled { background: @surface-raised@; color: @ink-faint@; border: 1px solid @line@; }
 
-/* The action bar: the status colour of the whole dock, readable at a glance. */
+/* The top rule marks live output or an output that needs attention. */
 #KaiboDock QFrame#KbActionBar { background: @surface@; border: none; border-top: 1px solid @line@; }
-#KaiboDock QFrame#KbActionBar[kbTally="live"] { background: @brand-soft@; border-top: 2px solid @brand@; }
-#KaiboDock QFrame#KbActionBar[kbTally="warn"] { background: @warning-soft@; border-top: 2px solid @warning@; }
+#KaiboDock QFrame#KbActionBar[kbTally="live"] { border-top: 2px solid @brand@; }
+#KaiboDock QFrame#KbActionBar[kbTally="warn"] { border-top: 2px solid @warning@; }
 
 /* Fields */
 #KaiboDock QLineEdit, #KaiboDock QPlainTextEdit {
@@ -158,3 +160,9 @@ QFrame#KbPopup QScrollBar::add-line, QFrame#KbPopup QScrollBar::sub-line { heigh
 #KaiboDock QMenu::separator { height: 1px; background: @line@; margin: @space-1@ 0; }
 
 #KaiboDock QToolTip { background: @surface@; color: @ink@; border: 1px solid @line-strong@; padding: @space-1@ @space-2@; }
+
+/* Keep focus visible when the action or field also has a state-specific border. */
+#KaiboDock QPushButton[kbVariant="select"]:focus,
+#KaiboDock QPushButton#KbGoLive[kbState="end"]:focus,
+#KaiboDock QLineEdit[kbError="true"]:focus,
+#KaiboDock QPlainTextEdit[kbError="true"]:focus { border: 2px solid @focus@; }

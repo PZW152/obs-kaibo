@@ -32,8 +32,6 @@ public:
 	enum class Tone { Neutral, Busy, Live, Warn, Ok };
 	explicit StatusPill(QWidget *parent = nullptr);
 	void set(Tone tone, const QString &text);
-	// Stops the busy blink while the dock is hidden; set() restarts it if needed.
-	void setActive(bool active);
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
 
@@ -43,9 +41,6 @@ protected:
 private:
 	Tone m_tone = Tone::Neutral;
 	QString m_text;
-	QTimer m_blink;
-	bool m_blinkOn = true;
-	bool m_active = true;
 };
 
 // Round avatar with initials fallback and an optional live lamp.

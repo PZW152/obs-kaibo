@@ -83,11 +83,6 @@ QFrame *divider(QWidget *parent)
 // ------------------------------------------------------------------ StatusPill
 StatusPill::StatusPill(QWidget *parent) : QWidget(parent)
 {
-	m_blink.setInterval(600);
-	connect(&m_blink, &QTimer::timeout, this, [this] {
-		m_blinkOn = !m_blinkOn;
-		update();
-	});
 	setAccessibleName(T("A11y.Status"));
 }
 
@@ -97,27 +92,10 @@ void StatusPill::set(Tone tone, const QString &text)
 		return;
 	m_tone = tone;
 	m_text = text;
-	m_blinkOn = true;
-	if (tone == Tone::Busy && m_active)
-		m_blink.start();
-	else
-		m_blink.stop();
 	setAccessibleDescription(text);
 	setToolTip(text);
 	updateGeometry();
 	update();
-}
-
-void StatusPill::setActive(bool active)
-{
-	m_active = active;
-	if (!m_active) {
-		m_blink.stop();
-		m_blinkOn = true;
-		update();
-	} else if (m_tone == Tone::Busy) {
-		m_blink.start();
-	}
 }
 
 QSize StatusPill::sizeHint() const
@@ -130,7 +108,7 @@ QSize StatusPill::sizeHint() const
 
 QSize StatusPill::minimumSizeHint() const
 {
-	// The pill is the first thing that gives way in a narrow header: elide it
+	// The pill can give way in a narrow dock: elide it
 	// rather than let it force the dock wider than dock-min.
 	return {40, 22};
 }
@@ -176,11 +154,9 @@ void StatusPill::paintEvent(QPaintEvent *)
 		p.setBrush(halo);
 		p.drawEllipse(QPointF(10.5, r.center().y()), 6.5, 6.5);
 	}
-	if (m_blinkOn) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(dot);
-		p.drawEllipse(QPointF(10.5, r.center().y()), 3.5, 3.5);
-	}
+	p.setPen(Qt::NoPen);
+	p.setBrush(dot);
+	p.drawEllipse(QPointF(10.5, r.center().y()), 3.5, 3.5);
 	QFont f = font();
 	f.setPixelSize(11);
 	f.setWeight(QFont::DemiBold);
@@ -216,8 +192,7 @@ void Avatar::setImage(const QImage &image)
 	update();
 }
 
-// Decoding is done once by the controller; scaling to the painted 35px disc is
-// done once here instead of on every repaint.
+// Scale to the avatar's painted disc once per image and device pixel ratio.
 void Avatar::rebuildScaled()
 {
 	m_scaled = QPixmap();
@@ -225,7 +200,7 @@ void Avatar::rebuildScaled()
 	if (m_image.isNull())
 		return;
 	const qreal dpr = devicePixelRatioF();
-	const int edge = qRound(35 * dpr);
+	const int edge = qRound((width() - 5) * dpr);
 	m_scaled = QPixmap::fromImage(
 		m_image.scaled(edge, edge, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
 	m_scaled.setDevicePixelRatio(dpr);
@@ -255,7 +230,8 @@ void Avatar::paintEvent(QPaintEvent *)
 	QPainter p(this);
 	p.setRenderHint(QPainter::Antialiasing);
 	p.setRenderHint(QPainter::SmoothPixmapTransform);
-	const QRectF r(1.5, 1.5, 37, 37);
+	const qreal edge = width();
+	const QRectF r(1.5, 1.5, edge - 3, edge - 3);
 	p.setPen(QPen(theme().color("line"), 1));
 	p.setBrush(theme().color("brand-soft"));
 	p.drawEllipse(r);
@@ -279,7 +255,7 @@ void Avatar::paintEvent(QPaintEvent *)
 	if (m_live) {
 		p.setPen(QPen(theme().color("surface"), 2));
 		p.setBrush(theme().color("brand"));
-		p.drawEllipse(QRectF(28, 28, 11, 11));
+		p.drawEllipse(QRectF(edge - 12, edge - 12, 10, 10));
 	}
 }
 

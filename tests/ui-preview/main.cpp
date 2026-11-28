@@ -183,6 +183,21 @@ int main(int argc, char **argv)
 			 live(s);
 			 d.m_streamToggle->setChecked(true);
 		 }},
+		{"17-output-other-target", 280, 420,
+		 [](C::State &s, ui::KaiboDock &) {
+			 live(s);
+			 s.streamTargetIsBilibili = false;
+		 }},
+		{"18-output-room-closed", 280, 420,
+		 [](C::State &s, ui::KaiboDock &) {
+			 signedIn(s);
+			 s.obsStreaming = true;
+		 }},
+		{"19-output-reconnecting", 280, 420,
+		 [](C::State &s, ui::KaiboDock &) {
+			 live(s);
+			 s.reconnecting = true;
+		 }},
 		{"14-wide-ready", 420, 0,
 		 [](C::State &s, ui::KaiboDock &) {
 			 signedIn(s);

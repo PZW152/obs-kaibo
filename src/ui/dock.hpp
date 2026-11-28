@@ -105,7 +105,10 @@ private:
 
 	// header
 	QLabel *m_logo = nullptr;
+	QLabel *m_headerTitle = nullptr;
 	StatusPill *m_pill = nullptr;
+	StatusPill *m_roomStatus = nullptr;
+	StatusPill *m_obsStatus = nullptr;
 	QPushButton *m_settingsButton = nullptr;
 	QPushButton *m_backButton = nullptr;
 

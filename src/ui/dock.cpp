@@ -117,6 +117,18 @@ KaiboDock::KaiboDock(LiveController *controller, QWidget *parent) : QWidget(pare
 {
 	setObjectId(this, QStringLiteral("KaiboDock"));
 	setAttribute(Qt::WA_StyledBackground);
+#ifdef _WIN32
+	// Keep OBS's font for English UI and use the Windows sans-serif family for Chinese.
+	const UiLocale locale = uiLocale();
+	if (locale != UiLocale::English) {
+		QFont dockFont = font();
+		QStringList families = dockFont.families();
+		families.prepend(locale == UiLocale::TraditionalChinese ? QStringLiteral("Microsoft JhengHei UI")
+									: QStringLiteral("Microsoft YaHei UI"));
+		dockFont.setFamilies(families);
+		setFont(dockFont);
+	}
+#endif
 	// Load the design tokens before reading any length out of them.
 	theme().load();
 	theme().followPalette(QApplication::palette());
@@ -135,7 +147,7 @@ KaiboDock::KaiboDock(LiveController *controller, QWidget *parent) : QWidget(pare
 	auto *content = new QWidget(m_scroll);
 	setObjectId(content, QStringLiteral("KbContent"));
 	auto *col = new QVBoxLayout(content);
-	col->setContentsMargins(12, 4, 12, 12);
+	col->setContentsMargins(12, 10, 12, 10);
 	col->setSpacing(0);
 	// Optional OBS 33 layout hint, above every page; shown by updateLayoutHint().
 	m_hintWrap = new QWidget(content);
@@ -230,7 +242,7 @@ QWidget *KaiboDock::buildHeader()
 	auto *bar = new QWidget(this);
 	setObjectId(bar, QStringLiteral("KbHeader"));
 	auto *row = new QHBoxLayout(bar);
-	row->setContentsMargins(12, 10, 12, 8);
+	row->setContentsMargins(12, 5, 8, 5);
 	row->setSpacing(8);
 
 	m_backButton = iconButton(QStringLiteral("chevron-left"), T("Common.Back"), bar);
@@ -238,10 +250,11 @@ QWidget *KaiboDock::buildHeader()
 	row->addWidget(m_backButton);
 
 	m_logo = new QLabel(bar);
-	m_logo->setFixedSize(18, 18);
+	m_logo->setFixedSize(16, 16);
 	m_logo->setScaledContents(true);
 	row->addWidget(m_logo);
-	row->addWidget(label(QStringLiteral("Kaibo"), "brand", bar));
+	m_headerTitle = label(T("Header.Control"), "brand", bar);
+	row->addWidget(m_headerTitle);
 	row->addStretch(1);
 	m_pill = new StatusPill(bar);
 	row->addWidget(m_pill);
@@ -283,10 +296,10 @@ QWidget *KaiboDock::buildLoginPage()
 	col->addWidget(m_legacyBanner);
 
 	auto *c = card(page);
+	setObjectId(c, QStringLiteral("KbSignIn"));
 	auto *cc = new QVBoxLayout(c);
-	cc->setContentsMargins(16, 24, 16, 20);
+	cc->setContentsMargins(16, 20, 16, 16);
 	cc->setSpacing(12);
-	cc->setAlignment(Qt::AlignHCenter);
 	m_qrTitle = label(T("Login.Title"), "title", c);
 	m_qrTitle->setAlignment(Qt::AlignCenter);
 	cc->addWidget(m_qrTitle, 0, Qt::AlignHCenter);
@@ -300,6 +313,7 @@ QWidget *KaiboDock::buildLoginPage()
 	QLabel *privacyText = nullptr;
 	auto *privacy = iconText(QStringLiteral("shield"), &privacyText, c);
 	privacyText->setText(T("Login.Privacy"));
+	privacyText->setWordWrap(true);
 	cc->addWidget(privacy, 0, Qt::AlignHCenter);
 	col->addWidget(c);
 	return page;
@@ -310,7 +324,30 @@ QWidget *KaiboDock::buildMainPage()
 	auto *page = new QWidget(this);
 	auto *col = new QVBoxLayout(page);
 	col->setContentsMargins(0, 0, 0, 0);
-	col->setSpacing(12);
+	col->setSpacing(10);
+
+	auto *outputs = card(page);
+	setObjectId(outputs, QStringLiteral("KbOutputs"));
+	auto *outputLayout = new QVBoxLayout(outputs);
+	outputLayout->setContentsMargins(10, 4, 10, 4);
+	outputLayout->setSpacing(3);
+	auto addOutput = [outputs, outputLayout](const QString &icon, const QString &name, StatusPill *&status) {
+		auto *row = new QHBoxLayout();
+		row->setSpacing(8);
+		QLabel *text = nullptr;
+		row->addWidget(iconText(icon, &text, outputs));
+		text->setText(name);
+		text->setProperty("kbText", QStringLiteral("strong"));
+		row->addStretch(1);
+		status = new StatusPill(outputs);
+		status->setAccessibleName(name);
+		row->addWidget(status);
+		outputLayout->addLayout(row);
+	};
+	addOutput(QStringLiteral("play"), T("Output.Room"), m_roomStatus);
+	outputLayout->addWidget(divider(outputs));
+	addOutput(QStringLiteral("signal"), T("Output.Obs"), m_obsStatus);
+	col->addWidget(outputs);
 
 	m_banner = new Banner(page);
 	col->addWidget(m_banner);
@@ -321,12 +358,12 @@ QWidget *KaiboDock::buildMainPage()
 	col->addWidget(m_faceCard);
 
 	// Account
-	auto *account = card(page);
+	auto *account = new QWidget(page);
 	auto *ac = new QVBoxLayout(account);
-	ac->setContentsMargins(12, 12, 12, 12);
-	ac->setSpacing(10);
+	ac->setContentsMargins(0, 0, 0, 0);
+	ac->setSpacing(6);
 	auto *who = new QHBoxLayout();
-	who->setSpacing(12);
+	who->setSpacing(8);
 	m_avatar = new Avatar(account);
 	who->addWidget(m_avatar);
 	auto *names = new QVBoxLayout();
@@ -358,14 +395,14 @@ QWidget *KaiboDock::buildMainPage()
 	who->addWidget(m_moreButton, 0, Qt::AlignTop);
 	ac->addLayout(who);
 
-	// Room: same card, so the column reads as one form instead of a stack of boxes.
+	// Keep the account and its room form together in the scroll column.
 	m_roomForm = new QWidget(account);
 	QWidget *room = m_roomForm;
 	auto *rc = new QVBoxLayout(room);
 	rc->setContentsMargins(0, 0, 0, 0);
-	rc->setSpacing(6);
+	rc->setSpacing(4);
 	rc->addWidget(divider(room));
-	rc->addSpacing(4);
+	rc->addSpacing(2);
 	auto *titleHead = new QHBoxLayout();
 	titleHead->addWidget(label(T("Room.Title"), "strong", room));
 	titleHead->addStretch(1);
@@ -389,7 +426,7 @@ QWidget *KaiboDock::buildMainPage()
 	m_titleError->setWordWrap(true);
 	rc->addWidget(m_titleError);
 
-	rc->addSpacing(6);
+	rc->addSpacing(2);
 	rc->addWidget(label(T("Room.Area"), "strong", room));
 	m_areaButton = button({}, "select", room);
 	m_areaButton->setAccessibleName(T("Room.Area"));
@@ -415,7 +452,7 @@ QWidget *KaiboDock::buildMainPage()
 	m_areaHint->setWordWrap(true);
 	rc->addWidget(m_areaHint);
 
-	rc->addSpacing(6);
+	rc->addSpacing(2);
 	auto *newsHead = new QHBoxLayout();
 	m_newsToggle = button(T("Room.NewsAdd"), "ghost", room);
 	m_newsToggle->setProperty("kbSize", QStringLiteral("sm"));
@@ -455,7 +492,6 @@ QWidget *KaiboDock::buildMainPage()
 	m_newsError->setVisible(false);
 	rc->addWidget(m_newsError);
 
-	rc->addSpacing(4);
 	auto *syncRow = new QHBoxLayout();
 	m_syncHint = label({}, "caption", room);
 	syncRow->addWidget(m_syncHint, 1);
@@ -469,9 +505,10 @@ QWidget *KaiboDock::buildMainPage()
 
 	// Stream info (only after Kaibo opened the room in this session). OBS already has
 	// these values, so they stay folded away until someone needs to copy them.
-	m_streamCard = card(page);
+	m_streamCard = new QWidget(page);
 	auto *streamCol = new QVBoxLayout(m_streamCard);
-	streamCol->setContentsMargins(4, 4, 4, 4);
+	streamCol->setContentsMargins(0, 0, 0, 0);
+	streamCol->addWidget(divider(m_streamCard));
 	streamCol->setSpacing(0);
 	m_streamToggle = button({}, "disclosure", m_streamCard);
 	m_streamToggle->setCheckable(true);
@@ -479,7 +516,7 @@ QWidget *KaiboDock::buildMainPage()
 	auto *streamHead = new QHBoxLayout(m_streamToggle);
 	const int streamInset = theme().length(QStringLiteral("space-2"), 8);
 	streamHead->setContentsMargins(streamInset, 0, streamInset, 0);
-	auto *streamTitle = label(T("Info.Title"), "label", m_streamToggle);
+	auto *streamTitle = label(T("Info.Title"), "strong", m_streamToggle);
 	streamTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
 	streamHead->addWidget(streamTitle, 1);
 	m_streamChevron = new QLabel(m_streamToggle);
@@ -544,17 +581,15 @@ QWidget *KaiboDock::buildMainPage()
 	return page;
 }
 
-// Pinned under the scroll area, so the one button that matters is never scrolled away
-// and the broadcast's state can be read from across the room: while on air the whole bar
-// takes the brand colour, and a broadcast that needs attention turns it to warning.
+// Keep broadcast controls visible while scrolling through room settings.
 QWidget *KaiboDock::buildActionBar()
 {
 	auto *bar = new QFrame(this);
 	setObjectId(bar, QStringLiteral("KbActionBar"));
 	auto *col = new QVBoxLayout(bar);
 	const int inset = theme().length(QStringLiteral("space-3"), 12);
-	col->setContentsMargins(inset, inset, inset, inset);
-	col->setSpacing(theme().length(QStringLiteral("space-2"), 8));
+	col->setContentsMargins(inset, 8, inset, 8);
+	col->setSpacing(4);
 
 	m_clockRow = new QWidget(bar);
 	auto *clockRow = new QHBoxLayout(m_clockRow);
@@ -580,7 +615,7 @@ QWidget *KaiboDock::buildActionBar()
 		if (m_controller->state().busy != Busy::None)
 			return;
 		if (phase == Phase::Offline || phase == Phase::StreamOnly)
-			m_controller->goLive();
+			requestGoLive();
 		else
 			requestEndLive();
 	});
@@ -780,42 +815,39 @@ void KaiboDock::render()
 		w->setVisible(w == page);
 	m_actionBar->setVisible(page == m_mainPage);
 	m_backButton->setVisible(m_settingsOpen);
+	m_headerTitle->setText(m_settingsOpen ? T("Settings.Title") : T("Header.Control"));
 	m_settingsButton->setVisible(!m_settingsOpen);
 
-	// Header pill
+	// The OBS output can be active independently of the Bilibili room.
+	using Tone = StatusPill::Tone;
+	m_pill->setVisible(page == m_loginPage || page == m_loadingPage);
+	m_pill->set(Tone::Neutral, s.auth == Auth::SignedOut ? T("Status.SignedOut") : T("Status.Connecting"));
 	if (s.busy == Busy::GoingLive)
-		m_pill->set(StatusPill::Tone::Busy, T("Status.Starting"));
+		m_roomStatus->set(Tone::Busy, T("Status.Starting"));
 	else if (s.busy == Busy::Ending)
-		m_pill->set(StatusPill::Tone::Busy, T("Status.Stopping"));
-	else if (s.busy == Busy::Syncing)
-		m_pill->set(StatusPill::Tone::Busy, T("Status.Saving"));
+		m_roomStatus->set(Tone::Busy, T("Status.Stopping"));
 	else if (s.face != FaceAuth::None)
-		m_pill->set(StatusPill::Tone::Busy, T("Status.FaceAuth"));
-	else if (s.auth != Auth::SignedIn)
-		m_pill->set(StatusPill::Tone::Neutral,
-			    s.auth == Auth::SignedOut ? T("Status.SignedOut") : T("Status.Connecting"));
+		m_roomStatus->set(Tone::Warn, T("Status.FaceAuth"));
+	else if (s.offline)
+		m_roomStatus->set(Tone::Warn, T("Output.Unavailable"));
+	else if (s.room.live)
+		m_roomStatus->set(Tone::Live, T("Status.Live"));
+	else if (!s.roomLoaded && (s.roomId > 0 || s.profile.mid == 0))
+		m_roomStatus->set(Tone::Neutral, T("Status.Connecting"));
 	else
-		switch (phase) {
-		case Phase::Live:
-			m_pill->set(StatusPill::Tone::Live, T("Status.Live"));
-			break;
-		case Phase::Reconnecting:
-			m_pill->set(StatusPill::Tone::Warn, T("Status.Reconnecting"));
-			break;
-		case Phase::RoomOnly:
-			m_pill->set(StatusPill::Tone::Warn, T("Status.RoomOnly"));
-			break;
-		case Phase::Dropped:
-			m_pill->set(StatusPill::Tone::Warn, T("Status.Dropped"));
-			break;
-		case Phase::StreamOnly:
-			m_pill->set(StatusPill::Tone::Warn, T("Status.StreamOnly"));
-			break;
-		case Phase::Offline:
-			m_pill->set(StatusPill::Tone::Neutral,
-				    s.roomId > 0 || !s.roomLoaded ? T("Status.Offline") : T("Status.NoRoom"));
-			break;
-		}
+		m_roomStatus->set(Tone::Neutral, s.roomId > 0 ? T("Status.Offline") : T("Status.NoRoom"));
+
+	if (s.reconnecting && s.streamTargetIsBilibili)
+		m_obsStatus->set(Tone::Warn, T("Status.Reconnecting"));
+	else if (s.streamStarting)
+		m_obsStatus->set(Tone::Busy, T("Status.Connecting"));
+	else if (s.obsStreaming)
+		m_obsStatus->set(s.streamTargetIsBilibili ? Tone::Ok : Tone::Warn,
+				 s.streamTargetIsBilibili ? T("Output.Streaming") : T("Output.OtherTarget"));
+	else if (phase == Phase::Dropped)
+		m_obsStatus->set(Tone::Warn, T("Status.Dropped"));
+	else
+		m_obsStatus->set(s.room.live ? Tone::Warn : Tone::Neutral, T("Output.Stopped"));
 
 	// Login
 	if (s.legacyAvailable && m_legacyBanner->isHidden())
@@ -976,28 +1008,29 @@ void KaiboDock::renderBanner()
 	// changed: render() runs on every controller change (each keystroke), and
 	// re-wiring the two banner signals there was pure churn.
 	Banner::Tone tone = Banner::Tone::Info;
-	QString icon = QStringLiteral("info"), text, primary, secondary;
+	QString icon = QStringLiteral("info"), text, primary;
 	int action = 0;
-	if (phase == Phase::Dropped) {
+	if (phase == Phase::RoomOnly && !s.streamTargetIsBilibili && (s.obsStreaming || s.streamStarting)) {
+		tone = Banner::Tone::Warn;
+		icon = QStringLiteral("alert");
+		text = T("Banner.OtherTarget");
+	} else if (phase == Phase::Dropped && !s.streamStarting) {
 		tone = Banner::Tone::Error;
 		icon = QStringLiteral("signal");
 		text = T("Banner.Dropped");
 		primary = T("Banner.Restream");
-		secondary = T("Banner.CloseRoom");
 		action = 1;
-	} else if (phase == Phase::RoomOnly && s.busy == Busy::None) {
+	} else if (phase == Phase::RoomOnly && s.busy == Busy::None && !s.streamStarting) {
 		tone = Banner::Tone::Warn;
 		icon = QStringLiteral("alert");
 		text = T("Banner.RoomOnly");
 		primary = T("Banner.StartStream");
-		secondary = T("Banner.CloseRoom");
 		action = 2;
 	} else if (phase == Phase::StreamOnly) {
 		tone = Banner::Tone::Warn;
 		icon = QStringLiteral("alert");
 		text = T("Banner.StreamOnly");
-		primary = T("Banner.OpenRoom");
-		secondary = T("Banner.StopStream");
+		primary = T("Banner.StopStream");
 		action = 3;
 	} else if (s.offline) {
 		tone = Banner::Tone::Error;
@@ -1018,23 +1051,19 @@ void KaiboDock::renderBanner()
 		}
 		return;
 	}
-	const QString key = QString::number(action) + QLatin1Char('|') + text + QLatin1Char('|') + primary +
-			    QLatin1Char('|') + secondary;
+	const QString key = QString::number(action) + QLatin1Char('|') + text + QLatin1Char('|') + primary;
 	if (key == m_bannerKey)
 		return;
 	m_bannerKey = key;
-	m_banner->present(tone, icon, text, primary, secondary);
+	m_banner->present(tone, icon, text, primary);
 	disconnect(m_banner, &Banner::primaryClicked, nullptr, nullptr);
-	disconnect(m_banner, &Banner::secondaryClicked, nullptr, nullptr);
 	switch (action) {
-	case 1: // dropped: stream again / close the room
-	case 2: // room open but OBS not streaming: start streaming / close the room
+	case 1: // dropped: stream again
+	case 2: // room open: start the OBS output
 		connect(m_banner, &Banner::primaryClicked, this, [this] { m_controller->startObsStream(); });
-		connect(m_banner, &Banner::secondaryClicked, this, [this] { m_controller->closeRoom(); });
 		break;
-	case 3: // OBS streaming but room closed: open the room / stop streaming
-		connect(m_banner, &Banner::primaryClicked, this, [this] { m_controller->goLive(); });
-		connect(m_banner, &Banner::secondaryClicked, this, [this] { m_controller->stopObsStream(); });
+	case 3: // OBS streaming but room closed: stop the OBS output
+		connect(m_banner, &Banner::primaryClicked, this, [this] { m_controller->stopObsStream(); });
 		break;
 	case 4:
 		connect(m_banner, &Banner::primaryClicked, this, [this] { m_controller->refresh(); });
@@ -1096,7 +1125,8 @@ void KaiboDock::renderGoLive()
 	} else if (roomLive) {
 		state = QStringLiteral("end");
 		text = T("Button.End");
-		hint = T("Hint.Live");
+		if (s.streamTargetIsBilibili && (s.obsStreaming || s.streamStarting))
+			hint = T("Hint.Live");
 		showHint = false;
 		icon = QStringLiteral("stop");
 	} else if (s.face == FaceAuth::Required) {
@@ -1151,7 +1181,8 @@ void KaiboDock::renderGoLive()
 		m_goLive->setToolTip(hint);
 	m_goLiveHint->setText(hint);
 	m_goLiveHint->setVisible(showHint && !hint.isEmpty());
-	m_clockRow->setVisible(roomLive && s.liveSince > 0);
+	m_clockRow->setVisible(roomLive);
+	m_clock->setVisible(s.liveSince > 0);
 	const bool attention = phase == Phase::Dropped || phase == Phase::RoomOnly || phase == Phase::Reconnecting ||
 			       phase == Phase::StreamOnly;
 	Theme::setProp(m_actionBar, "kbTally",
@@ -1316,7 +1347,7 @@ QAction *KaiboDock::sideDocksAction()
 void KaiboDock::applyTheme()
 {
 	setStyleSheet(theme().styleSheet());
-	m_logo->setPixmap(theme().pixmap(QStringLiteral("kaibo-mark"), QColor(), 18, devicePixelRatioF()));
+	m_logo->setPixmap(theme().pixmap(QStringLiteral("kaibo-mark"), QColor(), m_logo->width(), devicePixelRatioF()));
 	// Re-tint every icon for the new token values.
 	for (QPushButton *b : findChildren<QPushButton *>()) {
 		const QString icon = b->property("kbIcon").toString();
@@ -1373,7 +1404,6 @@ void KaiboDock::showEvent(QShowEvent *event)
 	m_controller->setDockVisible(true);
 	if (theme().followPalette(QApplication::palette()))
 		applyTheme();
-	m_pill->setActive(true);
 	render();
 	renderClock();
 	updateLayoutHint();
@@ -1394,7 +1424,6 @@ void KaiboDock::hideEvent(QHideEvent *event)
 	m_renderTimer.stop();
 	m_elideTimer.stop();
 	m_clockTimer.stop();
-	m_pill->setActive(false);
 	if (m_controller->state().auth == Auth::SignedOut)
 		m_controller->stopQrLogin(); // no polling while nobody can see the code
 	if (m_keyReveal->isChecked())
@@ -1423,8 +1452,9 @@ void KaiboDock::requestEndLive()
 	if (!s.room.live || s.busy != Busy::None)
 		return;
 	if (s.options.confirmEnd) {
-		QMessageBox box(QMessageBox::Question, T("Confirm.EndTitle"), T("Confirm.EndText"),
-				QMessageBox::NoButton, this);
+		const bool stopsObs = s.streamTargetIsBilibili && (s.obsStreaming || s.streamStarting);
+		QMessageBox box(QMessageBox::Question, T("Confirm.EndTitle"),
+				stopsObs ? T("Confirm.EndText") : T("Confirm.CloseRoom"), QMessageBox::NoButton, this);
 		QPushButton *end = box.addButton(T("Button.End"), QMessageBox::DestructiveRole);
 		QPushButton *cancel = box.addButton(T("Common.Cancel"), QMessageBox::RejectRole);
 		box.setDefaultButton(cancel); // Enter must not end the broadcast
