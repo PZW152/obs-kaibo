@@ -442,7 +442,7 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: '*-windows-x64-${{ needs.check-event.outputs.commitHash }}'
           path: artifact
